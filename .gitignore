@@ -1,0 +1,15 @@
+# Paid content: never commit. It is uploaded to Supabase and served only to paying users.
+private/
+
+# Secrets
+.env
+.env.*
+supabase/.temp/
+supabase/.branches/
+
+node_modules/
+.DS_Store
+Thumbs.db
+
+# Local editor / tooling
+.claude/

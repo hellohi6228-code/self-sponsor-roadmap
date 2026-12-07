@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Self-Sponsor Roadmap</title>
+  <meta name="description" content="Roadmap and checklist for sponsoring your own OPT and STEM OPT through your own startup." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23111827'/><path d='M9 22l5-6 4 3 5-8' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/styles.css" />
+  <script src="config.js"></script>
+</head>
+<body>
+  <!-- 1. Sign up / log in -->
+  <section id="screen-auth" class="gate" hidden>
+    <div class="gate-card">
+      <div class="logo"><span class="mark" aria-hidden="true"></span>Self-Sponsor Roadmap</div>
+      <form id="auth-form" novalidate>
+        <div id="step-email">
+          <h1>Sign up or log in</h1>
+          <p class="sub">Enter your email. We'll send you a 6-digit code.</p>
+          <label for="auth-email">Email</label>
+          <input id="auth-email" type="email" autocomplete="email" required placeholder="you@school.edu" />
+          <button class="btn" id="auth-send" type="submit">Continue</button>
+        </div>
+        <div id="step-code" hidden>
+          <h1>Check your email</h1>
+          <p class="sub">Enter the code sent to <strong id="auth-sent-to"></strong>.</p>
+          <label for="auth-code">Code</label>
+          <input id="auth-code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456" />
+          <button class="btn" id="auth-verify" type="submit">Log in</button>
+          <button class="link" id="auth-back" type="button">Use a different email</button>
+        </div>
+        <p class="msg" id="auth-msg" role="status"></p>
+      </form>
+    </div>
+    <p class="gate-foot" data-foot></p>
+  </section>
+
+  <!-- 2. Pay once -->
+  <section id="screen-pay" class="gate" hidden>
+    <div class="gate-card">
+      <div class="logo"><span class="mark" aria-hidden="true"></span>Self-Sponsor Roadmap</div>
+      <h1>Lifetime access</h1>
+      <p class="sub">$<span data-price></span>, one time.</p>
+      <div id="paypal-buttons"></div>
+      <p class="msg" id="pay-msg" role="status"></p>
+      <p class="signed-in">Signed in as <span data-email></span> · <button class="link" data-signout type="button">Log out</button></p>
+    </div>
+    <p class="gate-foot" data-foot></p>
+  </section>
+
+  <!-- 3. The roadmap -->
+  <div id="screen-app" hidden>
+    <header class="bar">
+      <div class="bar-inner">
+        <div class="logo"><span class="mark" aria-hidden="true"></span><span class="logo-text">Self-Sponsor Roadmap</span></div>
+        <nav class="tabs" id="tabs" role="tablist">
+          <button role="tab" data-tab="roadmap" aria-selected="true">Roadmap</button>
+          <button role="tab" data-tab="toolkit">Toolkit</button>
+          <button role="tab" data-tab="glossary">Glossary</button>
+          <button role="tab" data-tab="rules">Rules</button>
+        </nav>
+        <div class="me">
+          <span class="demo" id="demo-flag" hidden>Demo</span>
+          <span class="email" data-email></span>
+          <button class="link" data-signout type="button" id="signout">Log out</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main">
+      <section data-view="roadmap">
+        <div class="progress" id="progress"></div>
+        <div id="roadmap"></div>
+      </section>
+      <section data-view="toolkit" hidden><div id="toolkit"></div></section>
+      <section data-view="glossary" hidden>
+        <input type="search" id="glossary-search" placeholder="Search terms" aria-label="Search glossary" />
+        <div id="glossary"></div>
+      </section>
+      <section data-view="rules" hidden><div id="rules"></div></section>
+    </main>
+
+    <footer class="foot" data-foot></footer>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="assets/app.js"></script>
+</body>
+</html>
