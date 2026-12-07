@@ -57,12 +57,6 @@
     <header class="bar">
       <div class="bar-inner">
         <div class="logo"><span class="mark" aria-hidden="true"></span><span class="logo-text">Self-Sponsor Roadmap</span></div>
-        <nav class="tabs" id="tabs" role="tablist">
-          <button role="tab" data-tab="roadmap" aria-selected="true">Roadmap</button>
-          <button role="tab" data-tab="toolkit">Toolkit</button>
-          <button role="tab" data-tab="glossary">Glossary</button>
-          <button role="tab" data-tab="rules">Rules</button>
-        </nav>
         <div class="me">
           <span class="demo" id="demo-flag" hidden>Demo</span>
           <span class="email" data-email></span>
@@ -72,16 +66,11 @@
     </header>
 
     <main class="main">
-      <section data-view="roadmap">
-        <div class="progress" id="progress"></div>
-        <div id="roadmap"></div>
-      </section>
-      <section data-view="toolkit" hidden><div id="toolkit"></div></section>
-      <section data-view="glossary" hidden>
-        <input type="search" id="glossary-search" placeholder="Search terms" aria-label="Search glossary" />
-        <div id="glossary"></div>
-      </section>
-      <section data-view="rules" hidden><div id="rules"></div></section>
+      <h2 class="sec">Know these first</h2>
+      <div id="reference"></div>
+      <h2 class="sec">Roadmap</h2>
+      <div class="progress" id="progress"></div>
+      <div id="roadmap"></div>
     </main>
 
     <footer class="foot" data-foot></footer>

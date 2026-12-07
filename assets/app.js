@@ -12,7 +12,6 @@ const state = { sb: null, user: null, access: false, premium: null, done: new Se
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const P = () => state.premium || {};
-const STEPS = () => P().stepList || [];
 const esc = (s = "") => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 function toast(msg, ms = 3000) {
@@ -43,96 +42,87 @@ function route() {
 }
 
 // ---------- Roadmap ----------
+// Content shape (premium_content.body):
+//   reference: [{ id, title, body: [paragraph], points?: [string], quotes?: [{ text, source, url }] }]
+//   steps:     [{ id, num, title, summary, timeline, fees: [[item, cost, note]], checklist: [{ id, text, note }], tips: [], authorNote }]
 
-function items() {
-  return STEPS().flatMap((s) => state.premium?.steps?.[s.id]?.checklist || []);
+const STEPS = () => P().steps || [];
+const stepDone = (s) => (s.checklist || []).every((i) => state.done.has(i.id));
+// A step unlocks only when every step before it is fully checked off.
+const unlockedCount = () => { const st = STEPS(); let n = 1; while (n < st.length && stepDone(st[n - 1])) n++; return n; };
+
+function renderReference() {
+  $("#reference").innerHTML = (P().reference || []).map((r, i) => `
+    <details class="ref">
+      <summary><span class="ref-n">${i + 1}</span>${esc(r.title)}</summary>
+      <div class="ref-body">
+        ${(r.body || []).map((p) => `<p>${esc(p)}</p>`).join("")}
+        ${(r.points || []).length ? `<ul>${r.points.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
+        ${(r.quotes || []).map((q) => `<blockquote>“${esc(q.text)}”<a href="${esc(q.url)}" target="_blank" rel="noopener">${esc(q.source)}</a></blockquote>`).join("")}
+      </div>
+    </details>`).join("");
 }
 
 function renderProgress() {
-  const all = items();
+  const st = STEPS();
+  const all = st.flatMap((s) => s.checklist || []);
   const done = all.filter((i) => state.done.has(i.id)).length;
   const pct = all.length ? Math.round((done / all.length) * 100) : 0;
-  const next = all.find((i) => !state.done.has(i.id));
+  const stepsDone = st.filter(stepDone).length;
   $("#progress").innerHTML = `
-    <div class="row"><strong>${done} of ${all.length} done</strong><span>${pct}%</span></div>
-    <div class="track"><span style="width:${pct}%"></span></div>
-    ${next ? `<p class="next">Next: ${esc(next.text)}</p>` : ""}`;
-  for (const s of STEPS()) {
-    const list = state.premium?.steps?.[s.id]?.checklist || [];
-    const n = list.filter((i) => state.done.has(i.id)).length;
+    <div class="row"><strong>${stepsDone} of ${st.length} steps complete</strong><span>${pct}%</span></div>
+    <div class="track"><span style="width:${pct}%"></span></div>`;
+  for (const s of st) {
     const el = document.getElementById(`step-${s.id}`);
     if (!el) continue;
-    el.querySelector(".count").textContent = `${n}/${list.length}`;
-    el.classList.toggle("done", list.length > 0 && n === list.length);
+    const n = (s.checklist || []).filter((i) => state.done.has(i.id)).length;
+    el.querySelector(".count").textContent = el.classList.contains("locked") ? "Locked" : `${n}/${(s.checklist || []).length}`;
+    el.classList.toggle("done", stepDone(s));
   }
 }
 
 function stepBody(s) {
-  const d = state.premium?.steps?.[s.id] || {};
-  const list = (d.checklist || []).map((i) => `
+  const list = (s.checklist || []).map((i) => `
     <li><label><input type="checkbox" data-item="${esc(i.id)}" ${state.done.has(i.id) ? "checked" : ""}>
     <span><span class="t">${esc(i.text)}</span>${i.note ? `<span class="n">${esc(i.note)}</span>` : ""}</span></label></li>`).join("");
-  const fees = (d.fees || []).map(([a, b, c]) => `<tr><td>${esc(a)}</td><td class="c">${esc(b)}</td><td class="m">${esc(c)}</td></tr>`).join("");
+  const fees = (s.fees || []).map(([a, b, c]) => `<tr><td>${esc(a)}</td><td class="c">${esc(b)}</td><td class="m">${esc(c || "")}</td></tr>`).join("");
+  const terms = (s.terms || []).map((t) => `<div class="term"><b>${esc(t.term)}</b><p>${esc(t.def)}</p></div>`).join("");
   return `
-    <p>${esc(s.summary)}</p>
-    ${d.timeline ? `<div class="label">Timeline</div><div class="note-box">${esc(d.timeline)}</div>` : ""}
+    ${s.summary ? `<p>${esc(s.summary)}</p>` : ""}
+    ${terms ? `<div class="label">Know these</div>${terms}` : ""}
+    ${s.timeline ? `<div class="label">Timeline</div><div class="note-box">${esc(s.timeline)}</div>` : ""}
+    ${fees ? `<div class="label">Fees</div><table>${fees}</table>` : ""}
     ${list ? `<div class="label">Checklist</div><ul class="checklist">${list}</ul>` : ""}
-    ${fees ? `<div class="label">Fees (estimates)</div><table>${fees}</table>` : ""}
-    ${(d.tips || []).length ? `<div class="label">Tips</div>${d.tips.map((t) => `<p class="tip">${esc(t)}</p>`).join("")}` : ""}
-    ${d.authorNote ? `<div class="label">From my experience</div><div class="note-box">${esc(d.authorNote)}</div>` : ""}`;
+    ${(s.tips || []).length ? `<div class="label">Watch out</div>${s.tips.map((t) => `<p class="tip">${esc(t)}</p>`).join("")}` : ""}
+    ${s.authorNote ? `<div class="label">From my experience</div><div class="note-box">${esc(s.authorNote)}</div>` : ""}`;
 }
 
-function renderRoadmap() {
-  const byId = Object.fromEntries(STEPS().map((s) => [s.id, s]));
-  $("#roadmap").innerHTML = (P().phases || []).map((p) => `
-    <div class="phase">
-      <p class="phase-head">${esc(p.label)}<b>${esc(p.title)}</b></p>
-      ${p.steps.map((id) => byId[id]).map((s) => `
-        <details class="step" id="step-${s.id}">
-          <summary>
-            <span class="num">${s.num}</span>
-            <span><div class="step-title">${esc(s.title)}</div><div class="step-meta">${esc(s.duration)} · ${esc(s.cost)}</div></span>
-            <span class="count"></span>
-          </summary>
-          <div class="step-body">${stepBody(s)}</div>
-        </details>`).join("")}
-    </div>`).join("");
+let lastUnlocked = 0;
+function renderRoadmap(openId) {
+  const open = new Set($$(".step[open]").map((d) => d.dataset.id));
+  if (openId) open.add(openId);
+  const unlocked = unlockedCount();
+  lastUnlocked = unlocked;
+  $("#roadmap").innerHTML = STEPS().map((s, i) => {
+    const locked = i >= unlocked;
+    return locked
+      ? `<div class="step locked" id="step-${s.id}" data-id="${s.id}">
+          <div class="step-head"><span class="num">${esc(s.num)}</span><span><div class="step-title">${esc(s.title)}</div>
+          <div class="step-meta">Finish Step ${esc(STEPS()[i - 1].num)} to unlock</div></span><span class="count"></span></div></div>`
+      : `<details class="step" id="step-${s.id}" data-id="${s.id}" ${open.has(s.id) ? "open" : ""}>
+          <summary class="step-head"><span class="num">${esc(s.num)}</span><span><div class="step-title">${esc(s.title)}</div>
+          <div class="step-meta">${esc(s.duration || "")}</div></span><span class="count"></span></summary>
+          <div class="step-body">${stepBody(s)}</div></details>`;
+  }).join("");
   renderProgress();
-}
-
-function renderToolkit() {
-  const p = state.premium || {};
-  $("#toolkit").innerHTML = `
-    <div class="block"><h2>Deadlines</h2><div class="rows">${(p.calendar || []).map(([w, t]) => `<div><b>${esc(w)}</b><span>${esc(t)}</span></div>`).join("")}</div></div>
-    <div class="block"><h2>Mistakes to avoid</h2><div class="rows">${(p.pitfalls || []).map(([t, d]) => `<div><b>${esc(t)}</b><span>${esc(d)}</span></div>`).join("")}</div></div>
-    <div class="block"><h2>Templates</h2>${(p.templates || []).map((t, i) => `
-      <details class="tpl"><summary>${esc(t.title)}<button class="link" type="button" data-copy="${i}">Copy</button></summary><pre>${esc(t.body)}</pre></details>`).join("")}</div>`;
-}
-
-function renderGlossary() {
-  const q = $("#glossary-search").value.trim().toLowerCase();
-  const list = (P().glossary || []).filter((g) => !q || (g.term + " " + g.def).toLowerCase().includes(q));
-  $("#glossary").innerHTML = list.map((g) => `<div class="term"><b>${esc(g.term)}</b><p>${esc(g.def)}</p></div>`).join("") || `<p class="sub">No matches.</p>`;
-}
-
-function renderRules() {
-  const q = (x) => `<p class="q">“${esc(x.text)}”</p><a class="src" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.source)}</a>`;
-  $("#rules").innerHTML = `
-    <div class="block rule"><h2>OPT (12 months): self-employment allowed</h2>
-      <ul><li>Your own company can be your OPT employer. The business must relate to your degree.</li><li>Max 90 days unemployment.</li></ul>
-      ${(P().quotes?.opt || []).map(q).join("")}</div>
-    <div class="block rule"><h2>STEM OPT (24 months): needs a real employer</h2>
-      <ul><li>A startup can employ you, but not self-employment or a sole proprietorship.</li><li>Bona fide employer-employee relationship, E-Verify, EIN, 20+ hrs/week.</li><li>Someone else signs your I-983 employer attestations.</li></ul>
-      ${(P().quotes?.stem || []).map(q).join("")}</div>`;
 }
 
 function renderApp() {
   $("#demo-flag").hidden = !DEMO;
   $("#signout").hidden = DEMO;
-  renderRoadmap();
-  renderToolkit();
-  renderGlossary();
-  renderRules();
+  renderReference();
+  const first = STEPS()[unlockedCount() - 1];
+  renderRoadmap(first?.id);
 }
 
 // ---------- Data ----------
@@ -149,9 +139,18 @@ async function loadAccess() {
   }
 }
 
+// Re-render only when a step locks/unlocks; otherwise just update counts.
+function relock() {
+  const u = unlockedCount();
+  if (u === lastUnlocked) return renderProgress();
+  const opened = u > lastUnlocked ? STEPS()[u - 1]?.id : null;
+  renderRoadmap(opened);
+  if (opened) { toast(`Step ${STEPS()[u - 1].num} unlocked`); document.getElementById(`step-${opened}`)?.scrollIntoView({ behavior: "smooth", block: "start" }); }
+}
+
 async function setItem(id, checked) {
   checked ? state.done.add(id) : state.done.delete(id);
-  renderProgress();
+  relock();
   if (DEMO) { try { localStorage.setItem(LS_PROGRESS, JSON.stringify([...state.done])); } catch { /* ignore */ } return; }
   const { error } = checked
     ? await state.sb.from("progress").upsert({ item_id: id }, { onConflict: "user_id,item_id" })
@@ -160,7 +159,7 @@ async function setItem(id, checked) {
     checked ? state.done.delete(id) : state.done.add(id);
     const box = document.querySelector(`[data-item="${CSS.escape(id)}"]`);
     if (box) box.checked = !checked;
-    renderProgress();
+    relock();
     toast("Couldn't save. Try again.");
   }
 }
@@ -255,22 +254,7 @@ function setupEvents() {
   const footer = `${esc(DISCLAIMER)} Built by ${esc(a.name)} · <a href="${esc(a.linkedin)}" target="_blank" rel="noopener">LinkedIn</a>`;
   $$("[data-foot]").forEach((el) => (el.innerHTML = footer));
 
-  $("#tabs").addEventListener("click", (e) => {
-    const tab = e.target.closest("[data-tab]")?.dataset.tab;
-    if (!tab) return;
-    $$("#tabs [data-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
-    $$("[data-view]").forEach((v) => (v.hidden = v.dataset.view !== tab));
-    window.scrollTo(0, 0);
-  });
   $("#roadmap").addEventListener("change", (e) => { const id = e.target.dataset?.item; if (id) setItem(id, e.target.checked); });
-  $("#glossary-search").addEventListener("input", renderGlossary);
-  $("#toolkit").addEventListener("click", async (e) => {
-    const b = e.target.closest("[data-copy]");
-    if (!b) return;
-    e.preventDefault();
-    try { await navigator.clipboard.writeText(state.premium.templates[+b.dataset.copy].body); toast("Copied."); }
-    catch { toast("Couldn't copy."); }
-  });
   document.addEventListener("click", async (e) => {
     if (e.target.closest("[data-signout]") && state.sb) await state.sb.auth.signOut();
   });
